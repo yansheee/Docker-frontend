@@ -1,0 +1,8 @@
+version: '3.4'
+
+services:
+  dockerkubecoursesfrontmaster:
+    image: dockerkubecoursesfrontmaster
+    build:
+      context: .
+      dockerfile: ./Dockerfile
