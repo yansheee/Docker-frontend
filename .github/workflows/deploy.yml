@@ -1,4 +1,4 @@
-name: Build and Push Docker Image
+name: Build, Push and Deploy Frontend
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   packages: write
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
 
     steps:
@@ -31,7 +31,27 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: ./dockerfile
           push: true
           tags: |
-            ghcr.io/yansheee/docker-backend:${{ github.sha }}
-            ghcr.io/yansheee/docker-backend:latest
+            ghcr.io/yansheee/docker-frontend:${{ github.sha }}
+            ghcr.io/yansheee/docker-frontend:latest
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Deploy to Kubernetes via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ vars.VM_HOST }}
+          username: root
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            kubectl set image deployment/frontend \
+              frontend=ghcr.io/yansheee/docker-frontend:${{ github.sha }} \
+              -n default
+            kubectl rollout status deployment/frontend -n default --timeout=120s
